@@ -40,7 +40,7 @@ namespace AutoPool_Tool
 
         private void Awake()
         {
-            _componentCache = new Dictionary<Type, Component>();
+            if (_componentCache == null) _componentCache = new();
             _poolObject = GetComponent<IPooledObject>();
             CachedRb = GetComponent<Rigidbody>();
             CachedRb2D = GetComponent<Rigidbody2D>();
@@ -53,6 +53,7 @@ namespace AutoPool_Tool
         public T GetCachedComponent<T>() where T : Component
         {
             Type type = typeof(T);
+            if (_componentCache == null) _componentCache = new();
             if (!_componentCache.TryGetValue(type, out Component cached))
             {
                 cached = GetComponent<T>();
