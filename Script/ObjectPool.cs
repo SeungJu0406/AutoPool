@@ -10,13 +10,17 @@ namespace AutoPool_Tool
     {
         /// <summary>
         /// The shared pool manager instance. Created on first access.
+        /// Null while the application is quitting, so callers must null-check it.
         /// </summary>
         public static MainAutoPool Instance
         {
             get
             {
+                // MainAutoPool is a UnityEngine.Object, so this comparison also catches a
+                // manager that was destroyed by a scene unload and recreates it.
                 if (s_objectPool == null)
-                    CreatePool();
+                    s_objectPool = MainAutoPool.CreatePool();
+
                 return s_objectPool;
             }
         }
@@ -26,105 +30,52 @@ namespace AutoPool_Tool
         /// <summary>
         /// True when the pool manager exists and has not been destroyed.
         /// </summary>
-        public static bool HasPool => s_objectPool != null && !s_objectPool.Equals(null);
+        public static bool HasPool => s_objectPool != null;
 
         /// <summary>Returns pool info for the given prefab.</summary>
-        public static IPoolInfoReadOnly GetInfo(GameObject prefab)
-        {
-            CreatePool();
-            return s_objectPool.GetInfo(prefab);
-        }
+        public static IPoolInfoReadOnly GetInfo(GameObject prefab) => Instance?.GetInfo(prefab);
 
         /// <summary>Returns pool info for the given Component prefab.</summary>
-        public static IPoolInfoReadOnly GetInfo<T>(T prefab) where T : Component
-        {
-            CreatePool();
-            return s_objectPool.GetInfo(prefab);
-        }
+        public static IPoolInfoReadOnly GetInfo<T>(T prefab) where T : Component => Instance?.GetInfo(prefab);
 
         /// <summary>Pre-warms the prefab pool to at least <paramref name="count"/> instances.</summary>
-        public static IPoolInfoReadOnly SetPreload(GameObject prefab, int count)
-        {
-            CreatePool();
-            return s_objectPool.SetPreload(prefab, count);
-        }
+        public static IPoolInfoReadOnly SetPreload(GameObject prefab, int count) => Instance?.SetPreload(prefab, count);
 
         /// <summary>Pre-warms the Component prefab pool to at least <paramref name="count"/> instances.</summary>
-        public static IPoolInfoReadOnly SetPreload<T>(T prefab, int count) where T : Component
-        {
-            CreatePool();
-            return s_objectPool.SetPreload(prefab, count);
-        }
+        public static IPoolInfoReadOnly SetPreload<T>(T prefab, int count) where T : Component => Instance?.SetPreload(prefab, count);
 
         /// <summary>Destroys all pooled instances for the given prefab.</summary>
-        public static IPoolInfoReadOnly ClearPool(GameObject prefab)
-        {
-            CreatePool();
-            return s_objectPool.ClearPool(prefab);
-        }
+        public static IPoolInfoReadOnly ClearPool(GameObject prefab) => Instance?.ClearPool(prefab);
 
         /// <summary>Destroys all pooled instances for the given Component prefab.</summary>
-        public static IPoolInfoReadOnly ClearPool<T>(T prefab) where T : Component
-        {
-            CreatePool();
-            return s_objectPool.ClearPool(prefab);
-        }
+        public static IPoolInfoReadOnly ClearPool<T>(T prefab) where T : Component => Instance?.ClearPool(prefab);
 
         /// <summary>Retrieves a GameObject instance from the pool.</summary>
-        public static GameObject Get(GameObject prefab)
-        {
-            CreatePool();
-            return s_objectPool.Get(prefab);
-        }
+        public static GameObject Get(GameObject prefab) => Instance?.Get(prefab);
 
         /// <summary>Retrieves a GameObject instance and parents it under <paramref name="transform"/>.</summary>
         public static GameObject Get(GameObject prefab, Transform transform, bool worldPositionStay = default)
-        {
-            CreatePool();
-            return s_objectPool.Get(prefab, transform, worldPositionStay);
-        }
+            => Instance?.Get(prefab, transform, worldPositionStay);
 
         /// <summary>Retrieves a GameObject instance at the given position and rotation.</summary>
-        public static GameObject Get(GameObject prefab, Vector3 pos, Quaternion rot)
-        {
-            CreatePool();
-            return s_objectPool.Get(prefab, pos, rot);
-        }
+        public static GameObject Get(GameObject prefab, Vector3 pos, Quaternion rot) => Instance?.Get(prefab, pos, rot);
 
         /// <summary>Retrieves a Component instance from the pool.</summary>
-        public static T Get<T>(T prefab) where T : Component
-        {
-            CreatePool();
-            return s_objectPool.Get(prefab);
-        }
+        public static T Get<T>(T prefab) where T : Component => Instance?.Get(prefab);
 
         /// <summary>Retrieves a Component instance and parents it under <paramref name="transform"/>.</summary>
         public static T Get<T>(T prefab, Transform transform, bool worldPositionStay = default) where T : Component
-        {
-            CreatePool();
-            return s_objectPool.Get(prefab, transform, worldPositionStay);
-        }
+            => Instance?.Get(prefab, transform, worldPositionStay);
 
         /// <summary>Retrieves a Component instance at the given position and rotation.</summary>
-        public static T Get<T>(T prefab, Vector3 pos, Quaternion rot) where T : Component
-        {
-            CreatePool();
-            return s_objectPool.Get(prefab, pos, rot);
-        }
+        public static T Get<T>(T prefab, Vector3 pos, Quaternion rot) where T : Component => Instance?.Get(prefab, pos, rot);
 
         /// <summary>Retrieves a Resources-path Component instance at the given position and rotation.</summary>
         public static T ResourcesGet<T>(string resouces, Vector3 pos, Quaternion rot) where T : Component
-        {
-            CreatePool();
-            return s_objectPool.ResourcesGet<T>(resouces, pos, rot);
-        }
+            => Instance?.ResourcesGet<T>(resouces, pos, rot);
 
         /// <summary>Retrieves a generic pool instance of type <typeparamref name="T"/>.</summary>
-        public static T GenericPool<T>() where T : class, IPoolGeneric, new()
-        {
-            CreatePool();
-            return s_objectPool.GenericPool<T>();
-        }
+        public static T GenericPool<T>() where T : class, IPoolGeneric, new() => Instance?.GenericPool<T>();
 
         /// <summary>
         /// Returns a GameObject to the pool, or destroys it if the pool no longer exists
@@ -150,7 +101,7 @@ namespace AutoPool_Tool
                 return s_objectPool.Return(instance);
 
             if (instance != null)
-                GameObject.Destroy(instance);
+                GameObject.Destroy(instance.gameObject);
 
             return null;
         }
@@ -181,7 +132,7 @@ namespace AutoPool_Tool
             }
             else
             {
-                if (instance != null) GameObject.Destroy(instance);
+                if (instance != null) GameObject.Destroy(instance.gameObject);
             }
         }
 
@@ -215,14 +166,9 @@ namespace AutoPool_Tool
                 instance.OnReturnToPool();
         }
 
-        private static void CreatePool()
-        {
-            if (s_objectPool == null)
-                s_objectPool = MainAutoPool.CreatePool();
-        }
-
         /// <summary>
-        /// Resets the pool reference before each scene load so a fresh instance is created.
+        /// Clears the cached pool reference when the player starts, so a stale manager from a
+        /// previous run cannot survive a domain reload that keeps statics alive.
         /// </summary>
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         private static void SetRunTime()

@@ -5,6 +5,22 @@ using UnityEngine;
 namespace AutoPool_Tool
 {
     /// <summary>
+    /// Null-safe helpers shared by the pool handlers.
+    /// </summary>
+    internal static class PoolSafe
+    {
+        /// <summary>
+        /// Returns the Component's GameObject, or null when the Component itself is null or
+        /// already destroyed. Keeps a null prefab reference from throwing before the pool
+        /// gets a chance to report it.
+        /// </summary>
+        internal static GameObject GameObjectOf<T>(T component) where T : Component
+        {
+            return component == null ? null : component.gameObject;
+        }
+    }
+
+    /// <summary>
     /// Extension methods for fluent pool return, conditional return, and debug logging
     /// on pooled GameObjects, Components, and generic pool objects.
     /// </summary>
@@ -12,6 +28,7 @@ namespace AutoPool_Tool
     {
         /// <summary>
         /// Returns this GameObject to the pool after <paramref name="delay"/> seconds.
+        /// The delay uses scaled time, so it is frozen while Time.timeScale is 0.
         /// Supports method chaining.
         /// </summary>
         public static GameObject ReturnAfter(this GameObject pooledObj, float delay)
@@ -22,6 +39,7 @@ namespace AutoPool_Tool
 
         /// <summary>
         /// Returns this Component's GameObject to the pool after <paramref name="delay"/> seconds.
+        /// The delay uses scaled time, so it is frozen while Time.timeScale is 0.
         /// Supports method chaining.
         /// </summary>
         public static T ReturnAfter<T>(this T pooledObj, float delay) where T : Component
@@ -41,14 +59,13 @@ namespace AutoPool_Tool
         }
 
         /// <summary>
-        /// Returns this GameObject to the pool once <paramref name="condition"/> becomes true,
-        /// or immediately if the object is deactivated before the condition is met.
+        /// Returns this GameObject to the pool once <paramref name="condition"/> becomes true.
+        /// The watch is dropped if the instance leaves the pool's active set first.
         /// Supports method chaining.
         /// </summary>
         public static GameObject ReturnWhen(this GameObject pooledObj, Func<bool> condition)
         {
-            PooledObject pooledObject = pooledObj.GetComponent<PooledObject>();
-            ObjectPool.Instance.StartCoroutine(ReturnWhenCoroutine(pooledObject, condition));
+            StartReturnWhen(pooledObj, condition);
             return pooledObj;
         }
 
@@ -58,8 +75,7 @@ namespace AutoPool_Tool
         /// </summary>
         public static T ReturnWhen<T>(this T pooledObj, Func<bool> condition) where T : Component
         {
-            PooledObject pooledObject = pooledObj.GetComponent<PooledObject>();
-            ObjectPool.Instance.StartCoroutine(ReturnWhenCoroutine(pooledObject, condition));
+            StartReturnWhen(PoolSafe.GameObjectOf(pooledObj), condition);
             return pooledObj;
         }
 
@@ -69,7 +85,14 @@ namespace AutoPool_Tool
         /// </summary>
         public static T ReturnWhenGeneric<T>(this T pooledObj, Func<bool> condition) where T : class, IPoolGeneric, new()
         {
-            ObjectPool.Instance.StartCoroutine(ReturnWhenCoroutine(pooledObj, condition));
+            if (pooledObj == null || condition == null || pooledObj.Pool == null)
+                return pooledObj;
+
+            MainAutoPool pool = ObjectPool.Instance;
+            if (pool == null)
+                return pooledObj;
+
+            pool.StartCoroutine(ReturnWhenCoroutine(pooledObj, condition));
             return pooledObj;
         }
 
@@ -80,12 +103,14 @@ namespace AutoPool_Tool
         public static GameObject OnDebug(this GameObject instance, string log = default)
         {
 #if UNITY_EDITOR
-            PooledObject pooledObject = instance.GetComponent<PooledObject>();
-            IPoolInfoReadOnly poolInfo = pooledObject.PoolInfo;
+            IPoolInfoReadOnly poolInfo = GetPoolInfo(instance);
+            if (poolInfo == null)
+                return instance;
+
             if (log == default)
-                Debug.Log($"[Pool] {poolInfo.Prefab.name} (Active : {poolInfo.ActiveCount} / {poolInfo.PoolCount})");
+                Debug.Log($"[Pool] {poolInfo.Name} (Active : {poolInfo.ActiveCount} / {poolInfo.PoolCount})");
             else
-                Debug.Log($"[Pool] {poolInfo.Prefab.name} (Active : {poolInfo.ActiveCount} / {poolInfo.PoolCount}) \n [Log] : {log}");
+                Debug.Log($"[Pool] {poolInfo.Name} (Active : {poolInfo.ActiveCount} / {poolInfo.PoolCount}) \n [Log] : {log}");
 #endif
             return instance;
         }
@@ -107,6 +132,9 @@ namespace AutoPool_Tool
             }
             if (instance is IPoolGeneric poolGeneric)
             {
+                if (poolGeneric.Pool == null || poolGeneric.Pool.PoolInfo == null)
+                    return instance;
+
                 IGenericPoolInfoReadOnly poolInfo = poolGeneric.Pool.PoolInfo;
                 if (log == default)
                     Debug.Log($"[Pool] {poolInfo.Type} (Active : {poolInfo.ActiveCount} / {poolInfo.PoolCount})");
@@ -127,7 +155,13 @@ namespace AutoPool_Tool
         public static GameObject OnDebugReturn(this GameObject instance, string log = default)
         {
 #if UNITY_EDITOR
+            if (instance == null)
+                return instance;
+
             PooledObject pooledObject = instance.GetComponent<PooledObject>();
+            if (pooledObject == null || pooledObject.PoolInfo == null)
+                return instance;
+
             IPoolInfoReadOnly poolInfo = pooledObject.PoolInfo;
 
             Action callback = null;
@@ -163,6 +197,9 @@ namespace AutoPool_Tool
             }
             if (instance is IPoolGeneric poolGeneric)
             {
+                if (poolGeneric.Pool == null || poolGeneric.Pool.PoolInfo == null)
+                    return instance;
+
                 IGenericPoolInfoReadOnly poolInfo = poolGeneric.Pool.PoolInfo;
                 Action callback = null;
 
@@ -190,13 +227,13 @@ namespace AutoPool_Tool
         public static IPoolInfoReadOnly OnDebug(this IPoolInfoReadOnly poolInfo, string log = default)
         {
 #if UNITY_EDITOR
-            if (poolInfo == null)
-                return null;
+            if (poolInfo == null || poolInfo.Prefab == null)
+                return poolInfo;
 
             if (log == default)
-                Debug.Log($"[Pool] {poolInfo.Prefab.name} (Active : {poolInfo.ActiveCount} / {poolInfo.PoolCount})");
+                Debug.Log($"[Pool] {poolInfo.Name} (Active : {poolInfo.ActiveCount} / {poolInfo.PoolCount})");
             else
-                Debug.Log($"[Pool] {poolInfo.Prefab.name} (Active : {poolInfo.ActiveCount} / {poolInfo.PoolCount}) \n [Log] : {log}");
+                Debug.Log($"[Pool] {poolInfo.Name} (Active : {poolInfo.ActiveCount} / {poolInfo.PoolCount}) \n [Log] : {log}");
 #endif
             return poolInfo;
         }
@@ -228,20 +265,61 @@ namespace AutoPool_Tool
             return obj.TryGetComponent(out T comp) ? comp : obj.AddComponent<T>();
         }
 
+#if UNITY_EDITOR
+        private static IPoolInfoReadOnly GetPoolInfo(GameObject instance)
+        {
+            if (instance == null)
+                return null;
+
+            PooledObject pooledObject = instance.GetComponent<PooledObject>();
+            if (pooledObject == null || pooledObject.PoolInfo == null || pooledObject.PoolInfo.Prefab == null)
+                return null;
+
+            return pooledObject.PoolInfo;
+        }
+#endif
+
         #region ReturnWhenCoroutine
+
+        private static void StartReturnWhen(GameObject pooledObj, Func<bool> condition)
+        {
+            if (pooledObj == null || condition == null)
+                return;
+
+            PooledObject pooledObject = pooledObj.GetComponent<PooledObject>();
+            if (pooledObject == null)
+            {
+                Debug.LogError($"{pooledObj.name} is not a pooled object, ReturnWhen was ignored.");
+                return;
+            }
+
+            MainAutoPool pool = ObjectPool.Instance;
+            if (pool == null)
+                return;
+
+            pool.StartCoroutine(ReturnWhenCoroutine(pooledObject, condition));
+        }
 
         static IEnumerator ReturnWhenCoroutine(PooledObject pooledObj, Func<bool> condition)
         {
-            while (!condition() && pooledObj.gameObject.activeSelf == true)
+            // Bail out as soon as the instance is destroyed or returned by another path,
+            // otherwise the coroutine would touch a dead object or force a double return.
+            while (pooledObj != null && pooledObj.IsCheckedOut && condition() == false)
                 yield return null;
+
+            if (pooledObj == null || pooledObj.IsCheckedOut == false)
+                yield break;
 
             ObjectPool.Return(pooledObj.gameObject);
         }
 
         static IEnumerator ReturnWhenCoroutine<T>(T pooledObj, Func<bool> condition) where T : class, IPoolGeneric, new()
         {
-            while (!condition())
+            while (pooledObj.Pool != null && pooledObj.Pool.IsActive && condition() == false)
                 yield return null;
+
+            if (pooledObj.Pool == null || pooledObj.Pool.IsActive == false)
+                yield break;
 
             ObjectPool.ReturnGeneric(pooledObj);
         }

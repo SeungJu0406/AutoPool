@@ -20,6 +20,19 @@ namespace AutoPool_Tool
         IPooledObject _poolObject;
 
         /// <summary>
+        /// True while this instance is checked out of the pool.
+        /// Pool accounting is driven by this flag instead of OnEnable/OnDisable so that
+        /// enabling or disabling a parent object cannot corrupt ActiveCount.
+        /// </summary>
+        public bool IsCheckedOut { get; private set; }
+
+        /// <summary>
+        /// True once this instance has been released (returned counts to the pool and destroyed),
+        /// used to keep the release path idempotent.
+        /// </summary>
+        private bool _isReleased;
+
+        /// <summary>
         /// Cached Rigidbody to avoid repeated GetComponent calls on sleep/wake.
         /// </summary>
         public Rigidbody CachedRb { get; private set; }
@@ -30,34 +43,58 @@ namespace AutoPool_Tool
         public Rigidbody2D CachedRb2D { get; private set; }
 
         /// <summary>
-        /// Fired when the object is deactivated (returned to the pool).
+        /// Fired when the object is returned to the pool or destroyed.
         /// Used internally to cancel pending delayed-return coroutines.
         /// </summary>
         public event Action OnReturn;
 
         private void Awake()
         {
+            CacheComponents();
+        }
+
+        private void OnDestroy()
+        {
+            Release();
+        }
+
+        /// <summary>
+        /// Caches the components this object needs at runtime.
+        /// Called from Awake, and again when the pool adds this component to an
+        /// inactive instance (where Awake has not run yet).
+        /// </summary>
+        public void CacheComponents()
+        {
             _poolObject = GetComponent<IPooledObject>();
             CachedRb = GetComponent<Rigidbody>();
             CachedRb2D = GetComponent<Rigidbody2D>();
         }
 
-        private void OnDisable()
+        /// <summary>
+        /// Marks this instance as checked out of the pool and increments the active count.
+        /// </summary>
+        public void MarkCheckedOut()
         {
-            if (ObjectPool.HasPool == false)
+            if (PoolInfo == null || IsCheckedOut)
                 return;
 
-            PoolInfo.ActiveCount--;
-            OnReturn?.Invoke();
+            IsCheckedOut = true;
+            PoolInfo.ActiveCount++;
+            if (PoolInfo.PoolCount < PoolInfo.ActiveCount)
+                PoolInfo.PoolCount = PoolInfo.ActiveCount;
         }
 
-        private void OnDestroy()
+        /// <summary>
+        /// Marks this instance as parked in the pool and decrements the active count.
+        /// </summary>
+        public void MarkReturned()
         {
-            if (ObjectPool.HasPool == false)
+            if (IsCheckedOut == false)
                 return;
 
-            PoolInfo.PoolCount--;
-            PoolInfo.OnPoolDormant -= DestroyObject;
+            IsCheckedOut = false;
+            if (PoolInfo != null)
+                PoolInfo.ActiveCount--;
         }
 
         /// <summary>
@@ -79,18 +116,56 @@ namespace AutoPool_Tool
         }
 
         /// <summary>
+        /// Notifies listeners (delayed-return coroutines, debug hooks) that this instance
+        /// left active use.
+        /// </summary>
+        public void NotifyReturn()
+        {
+            OnReturn?.Invoke();
+        }
+
+        /// <summary>
         /// Registers DestroyObject to be called when the pool goes dormant,
         /// so preloaded objects are cleaned up automatically.
         /// </summary>
         public void SubscribePoolDeactivateEvent()
         {
-            PoolInfo.OnPoolDormant += DestroyObject;
+            if (PoolInfo != null)
+                PoolInfo.OnPoolDormant += DestroyObject;
         }
 
         private void DestroyObject()
         {
-            OnReturnToPool();
+            // Instances already parked in the pool received OnReturnToPool when they were
+            // returned; only the ones still checked out need the callback here.
+            if (IsCheckedOut)
+                OnReturnToPool();
+
+            // Release the counters up front: Destroy is deferred to the end of the frame,
+            // so waiting for OnDestroy would leave PoolCount/ActiveCount stale for the
+            // rest of the frame (a SetPreload right after ClearPool would under-allocate).
+            Release();
             Destroy(gameObject);
+        }
+
+        /// <summary>
+        /// Returns this instance's counts to the pool and unsubscribes pool events.
+        /// Idempotent: only the first call has an effect.
+        /// </summary>
+        private void Release()
+        {
+            if (_isReleased)
+                return;
+            _isReleased = true;
+
+            MarkReturned();
+            NotifyReturn();
+
+            if (PoolInfo == null)
+                return;
+
+            PoolInfo.PoolCount--;
+            PoolInfo.OnPoolDormant -= DestroyObject;
         }
     }
 }

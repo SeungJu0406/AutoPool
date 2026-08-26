@@ -9,12 +9,10 @@ namespace AutoPool_Tool
     /// </summary>
     public class AutoPoolProcessGetHandler
     {
-        AutoPoolGetHandler _getHandler;
         MainAutoPool _autoPool;
 
         public AutoPoolProcessGetHandler(AutoPoolGetHandler getHandler, MainAutoPool autoPool)
         {
-            _getHandler = getHandler;
             _autoPool = autoPool;
         }
 
@@ -24,8 +22,11 @@ namespace AutoPool_Tool
         /// </summary>
         public GameObject ProcessGet(PoolInfo info)
         {
-            GameObject instance = null;
-            PooledObject poolObject = null;
+            if (IsInvalid(info))
+                return null;
+
+            GameObject instance;
+            PooledObject poolObject;
 
             if (_autoPool.FindObject(info))
             {
@@ -44,10 +45,13 @@ namespace AutoPool_Tool
             {
                 instance = GameObject.Instantiate(info.Prefab);
                 poolObject = _autoPool.AddPoolObjectComponent(instance, info);
+                // The source prefab may be saved inactive; without this the caller would get
+                // an inactive object that can never be returned to the pool.
+                instance.SetActive(true);
             }
 
+            poolObject.MarkCheckedOut();
             poolObject.OnCreateFromPool();
-            SetActiveCount(info);
             return instance;
         }
 
@@ -57,8 +61,11 @@ namespace AutoPool_Tool
         /// </summary>
         public GameObject ProcessGet(PoolInfo info, Transform transform, bool worldPositionStay = false)
         {
-            GameObject instance = null;
-            PooledObject poolObject = null;
+            if (IsInvalid(info))
+                return null;
+
+            GameObject instance;
+            PooledObject poolObject;
 
             if (_autoPool.FindObject(info))
             {
@@ -76,10 +83,11 @@ namespace AutoPool_Tool
             {
                 instance = GameObject.Instantiate(info.Prefab, transform, worldPositionStay);
                 poolObject = _autoPool.AddPoolObjectComponent(instance, info);
+                instance.SetActive(true);
             }
 
+            poolObject.MarkCheckedOut();
             poolObject.OnCreateFromPool();
-            SetActiveCount(info);
             return instance;
         }
 
@@ -89,8 +97,11 @@ namespace AutoPool_Tool
         /// </summary>
         public GameObject ProcessGet(PoolInfo info, Vector3 pos, Quaternion rot)
         {
-            GameObject instance = null;
-            PooledObject poolObject = null;
+            if (IsInvalid(info))
+                return null;
+
+            GameObject instance;
+            PooledObject poolObject;
 
             if (_autoPool.FindObject(info))
             {
@@ -109,10 +120,11 @@ namespace AutoPool_Tool
             {
                 instance = GameObject.Instantiate(info.Prefab, pos, rot);
                 poolObject = _autoPool.AddPoolObjectComponent(instance, info);
+                instance.SetActive(true);
             }
 
+            poolObject.MarkCheckedOut();
             poolObject.OnCreateFromPool();
-            SetActiveCount(info);
             return instance;
         }
 
@@ -122,8 +134,14 @@ namespace AutoPool_Tool
         /// </summary>
         public T ProcessGenericGet<T>(GenericPoolInfo poolInfo) where T : class, IPoolGeneric, new()
         {
-            T instance = null;
-            IPoolGeneric poolGeneric = null;
+            if (poolInfo == null)
+            {
+                Debug.LogError($"The generic pool for {typeof(T)} is invalid.");
+                return null;
+            }
+
+            T instance;
+            IPoolGeneric poolGeneric;
 
             if (_autoPool.FindGeneric<T>(poolInfo))
             {
@@ -133,11 +151,13 @@ namespace AutoPool_Tool
             else
             {
                 instance = new T();
-                poolGeneric = (IPoolGeneric)instance;
+                poolGeneric = instance;
                 poolGeneric.Pool = new PoolGenericInfo();
                 poolGeneric.Pool.PoolInfo = poolInfo;
                 poolInfo.PoolCount++;
-                poolInfo.OnPoolDormant += poolGeneric.OnReturnToPool;
+                // Deliberately NOT subscribing to OnPoolDormant here: that delegate is never
+                // unsubscribed for generic objects, so every instance ever created would be
+                // kept alive by the pool forever. ClearGenericPool walks the stack instead.
             }
 
             SetActiveCount(poolInfo);
@@ -146,11 +166,24 @@ namespace AutoPool_Tool
             return instance;
         }
 
-        private void SetActiveCount(PoolInfo info)
+        /// <summary>
+        /// Logs and reports whether the pool entry cannot be used for a Get.
+        /// </summary>
+        private bool IsInvalid(PoolInfo info)
         {
-            info.ActiveCount++;
-            if (info.PoolCount < info.ActiveCount)
-                info.PoolCount = info.ActiveCount;
+            if (info == null)
+            {
+                Debug.LogError("The pool information is invalid.");
+                return true;
+            }
+
+            if (info.Prefab == null)
+            {
+                Debug.LogError("The pooled prefab has been unloaded or destroyed.");
+                return true;
+            }
+
+            return false;
         }
 
         private void SetActiveCount(GenericPoolInfo info)

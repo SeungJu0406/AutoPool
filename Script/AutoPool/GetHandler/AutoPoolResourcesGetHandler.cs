@@ -20,24 +20,21 @@ namespace AutoPool_Tool
         public GameObject ResourcesGet(string resources)
         {
             PoolInfo info = _autoPool.FindResourcesPool(resources);
-            GameObject instance = _getHandler.ProcessGet(info);
-            return instance;
+            return _getHandler.ProcessGet(info);
         }
 
         /// <summary>Retrieves a Resources-path GameObject and parents it under <paramref name="transform"/>.</summary>
         public GameObject ResourcesGet(string resources, Transform transform, bool worldPositionStay = false)
         {
             PoolInfo info = _autoPool.FindResourcesPool(resources);
-            GameObject instance = _getHandler.ProcessGet(info, transform, worldPositionStay);
-            return instance;
+            return _getHandler.ProcessGet(info, transform, worldPositionStay);
         }
 
         /// <summary>Retrieves a Resources-path GameObject at the given position and rotation.</summary>
         public GameObject ResourcesGet(string resources, Vector3 pos, Quaternion rot)
         {
             PoolInfo info = _autoPool.FindResourcesPool(resources);
-            GameObject instance = _getHandler.ProcessGet(info, pos, rot);
-            return instance;
+            return _getHandler.ProcessGet(info, pos, rot);
         }
 
         /// <summary>Retrieves a Component from the Resources pool.</summary>
@@ -45,8 +42,7 @@ namespace AutoPool_Tool
         {
             PoolInfo info = _autoPool.FindResourcesPool(resources);
             GameObject instance = _getHandler.ProcessGet(info);
-            T component = instance.GetComponent<T>();
-            return component;
+            return instance == null ? null : instance.GetComponent<T>();
         }
 
         /// <summary>Retrieves a Resources-path Component and parents it under <paramref name="transform"/>.</summary>
@@ -54,8 +50,7 @@ namespace AutoPool_Tool
         {
             PoolInfo info = _autoPool.FindResourcesPool(resources);
             GameObject instance = _getHandler.ProcessGet(info, transform, worldPositionStay);
-            T component = instance.GetComponent<T>();
-            return component;
+            return instance == null ? null : instance.GetComponent<T>();
         }
 
         /// <summary>Retrieves a Resources-path Component at the given position and rotation.</summary>
@@ -63,8 +58,7 @@ namespace AutoPool_Tool
         {
             PoolInfo info = _autoPool.FindResourcesPool(resources);
             GameObject instance = _getHandler.ProcessGet(info, pos, rot);
-            T component = instance.GetComponent<T>();
-            return component;
+            return instance == null ? null : instance.GetComponent<T>();
         }
     }
 }

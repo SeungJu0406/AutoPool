@@ -24,19 +24,18 @@ namespace AutoPool_Tool
         {
             if (poolPrefab == null)
             {
-                Debug.LogError($"{poolPrefab} is not referenced.");
+                Debug.LogError("The pool prefab is null or has been destroyed.");
                 return null;
             }
 
             int prefabID = poolPrefab.GetInstanceID();
 
-            PoolInfo pool = default;
             if (_autoPool.PoolDic.ContainsKey(prefabID) == false)
                 _autoPool.RegisterPool(poolPrefab, prefabID);
 
-            pool = _autoPool.PoolDic[prefabID];
+            PoolInfo pool = _autoPool.PoolDic[prefabID];
             pool.IsUsed = true;
-            _autoPool.PoolDic[prefabID] = pool;
+            pool.IsActive = true;
             return pool;
         }
 
@@ -47,7 +46,7 @@ namespace AutoPool_Tool
         public PoolInfo FindResourcesPool(string resources)
         {
             Dictionary<string, int> resourcePool = _autoPool.ResourcesPoolDic;
-            PoolInfo pool = default;
+
             if (resourcePool.ContainsKey(resources) == false)
             {
                 GameObject prefab = Resources.Load<GameObject>(resources);
@@ -62,9 +61,9 @@ namespace AutoPool_Tool
                 resourcePool.Add(resources, prefabID);
             }
 
-            pool = _autoPool.PoolDic[resourcePool[resources]];
+            PoolInfo pool = _autoPool.PoolDic[resourcePool[resources]];
             pool.IsUsed = true;
-            _autoPool.PoolDic[resourcePool[resources]] = pool;
+            pool.IsActive = true;
             return pool;
         }
 
@@ -74,13 +73,12 @@ namespace AutoPool_Tool
         /// </summary>
         public GenericPoolInfo FindGenericPool<T>() where T : class, IPoolGeneric, new()
         {
-            GenericPoolInfo genericPool = default;
             if (_autoPool.GenericPoolDic.ContainsKey(typeof(T)) == false)
                 _autoPool.RegisterGenericPool<T>();
 
-            genericPool = _autoPool.GenericPoolDic[typeof(T)];
+            GenericPoolInfo genericPool = _autoPool.GenericPoolDic[typeof(T)];
             genericPool.IsUsed = true;
-            _autoPool.GenericPoolDic[typeof(T)] = genericPool;
+            genericPool.IsActive = true;
             return genericPool;
         }
 
@@ -92,19 +90,16 @@ namespace AutoPool_Tool
         {
             if (info == null) return false;
 
-            GameObject instance = null;
             while (true)
             {
                 if (info.Pool.Count <= 0)
                     return false;
 
-                instance = info.Pool.Peek();
-                if (instance != null)
-                    break;
+                if (info.Pool.Peek() != null)
+                    return true;
 
                 info.Pool.Pop();
             }
-            return true;
         }
 
         /// <summary>
@@ -114,20 +109,17 @@ namespace AutoPool_Tool
         public bool FindGeneric<T>(GenericPoolInfo poolInfo) where T : class, IPoolGeneric, new()
         {
             if (poolInfo == null) return false;
-            IPoolGeneric instance = null;
 
             while (true)
             {
                 if (poolInfo.Pool.Count <= 0)
                     return false;
 
-                instance = poolInfo.Pool.Peek();
-                if (instance != null)
-                    break;
+                if (poolInfo.Pool.Peek() != null)
+                    return true;
 
                 poolInfo.Pool.Pop();
             }
-            return true;
         }
     }
 }

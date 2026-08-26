@@ -26,7 +26,7 @@ namespace AutoPool_Tool
         /// <summary>Pre-warms the Component prefab pool to at least <paramref name="count"/> instances.</summary>
         public IPoolInfoReadOnly SetPreload<T>(T prefab, int count) where T : Component
         {
-            PoolInfo info = _autoPool.FindPool(prefab.gameObject);
+            PoolInfo info = _autoPool.FindPool(PoolSafe.GameObjectOf(prefab));
             return ProcessPreload(info, count);
         }
 
@@ -49,23 +49,19 @@ namespace AutoPool_Tool
                 return null;
             }
 
+            if (info.Prefab == null)
+            {
+                Debug.LogError("The pooled prefab has been unloaded or destroyed.");
+                return null;
+            }
+
             while (info.PoolCount < count)
             {
                 GameObject instance = GameObject.Instantiate(info.Prefab);
-                PooledObject poolObject = _autoPool.AddPoolObjectComponent(instance, info);
+                _autoPool.AddPoolObjectComponent(instance, info);
                 instance.transform.SetParent(info.Parent);
+                instance.SetActive(false);
                 info.Pool.Push(instance);
-
-                // Temporarily activate if needed so OnDisable fires and ActiveCount adjusts correctly.
-                if (instance.gameObject.activeSelf)
-                {
-                    info.ActiveCount++;
-                    instance.gameObject.SetActive(false);
-                }
-                else
-                {
-                    instance.gameObject.SetActive(false);
-                }
             }
 
             return info;
@@ -82,7 +78,7 @@ namespace AutoPool_Tool
         /// <summary>Destroys all pooled instances for the given Component prefab.</summary>
         public IPoolInfoReadOnly ClearPool<T>(T prefab) where T : Component
         {
-            PoolInfo info = _autoPool.FindPool(prefab.gameObject);
+            PoolInfo info = _autoPool.FindPool(PoolSafe.GameObjectOf(prefab));
             ClearPool(info);
             return info;
         }
@@ -104,23 +100,37 @@ namespace AutoPool_Tool
         }
 
         /// <summary>
-        /// Fires the dormant callback (which destroys active instances via SubscribePoolDeactivateEvent)
+        /// Destroys every instance of this pool, including the ones currently checked out,
         /// then replaces the stack with a fresh empty one.
         /// </summary>
         public void ClearPool(PoolInfo info)
         {
+            if (info == null)
+                return;
+
             info.OnPoolDormant?.Invoke();
+            // Every instance unsubscribes itself while being released, but clear the delegate
+            // anyway so a second ClearPool in the same frame cannot destroy them twice
+            // (Destroy is deferred to the end of the frame).
+            info.OnPoolDormant = null;
             info.Pool = new Stack<GameObject>();
             info.IsActive = false;
         }
 
         /// <summary>
-        /// Fires the dormant callback for the generic pool then replaces the stack with a fresh empty one.
+        /// Drops every instance parked in the generic pool. Instances that are still checked
+        /// out keep working and are pushed onto the fresh stack when they are returned.
         /// </summary>
         public void ClearGenericPool(GenericPoolInfo info)
         {
-            info.OnPoolDormant?.Invoke();
+            if (info == null)
+                return;
+
+            // Pooled instances already received OnReturnToPool when they were returned,
+            // so they are simply dropped here instead of being notified a second time.
+            info.PoolCount -= info.Pool.Count;
             info.Pool = new Stack<IPoolGeneric>();
+            info.OnPoolDormant?.Invoke();
             info.IsActive = false;
         }
     }

@@ -56,6 +56,9 @@ namespace AutoPool_Tool
             PooledObject poolObject = instance.GetOrAddComponent<PooledObject>();
             poolObject.PoolInfo = info;
             info.PoolCount++;
+            // Awake does not run while the instance is inactive (an inactive source prefab),
+            // so make sure the cached component references exist before the caller uses them.
+            poolObject.CacheComponents();
             poolObject.SubscribePoolDeactivateEvent();
 
             return poolObject;

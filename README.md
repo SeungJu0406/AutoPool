@@ -85,7 +85,7 @@ ResourcesPool.ClearPreload("PrefabPath");
 ```
 
 * Empties the pool for the given prefab
-* All pooled objects are destroyed
+* All pooled objects are destroyed, including the instances that are still checked out
 * Pool will automatically recreate on next usage
 
 #### GetInfo
@@ -184,6 +184,8 @@ ObjectPool.Return<MyComponent>(instance);
 ### ✨ ResourcesPool API
 
 Load prefabs from Resources folder and pool them with string-based keys.
+`ResourcesPool` shares the same pool manager as `ObjectPool`, so an instance obtained through
+one facade can be returned through the other.
 
 #### 1. Get GameObject
 
@@ -281,6 +283,9 @@ Extension methods to simplify pooling behavior and debugging.
 ```csharp
 ObjectPool.Get(prefab).ReturnAfter(3f);
 ```
+
+* The delay uses scaled time, so it is frozen while `Time.timeScale` is `0`
+* Cancelled automatically if the instance is returned or destroyed before the delay elapses
 
 #### ReturnWhen
 Automatically returns the object to the pool when the specified condition evaluates to true.
@@ -381,7 +386,7 @@ ObjectPool.ClearPool(prefab);
 ResourcesPool.ClearPreload("Prefab");
 ```
 - 지정 프리팹에 대한 풀을 비움
-- 내부 오브젝트는 자동으로 `Destroy()` 처리
+- 내부 오브젝트는 자동으로 `Destroy()` 처리 (아직 사용 중인 활성 인스턴스도 함께 파괴됨)
 - 해당 프리팹이 다시 사용되면 자동으로 재생성
 
 ---
@@ -465,6 +470,8 @@ ObjectPool.Return<T>(instance);
 - `GameObject` 타입을 따로 꺼내지 않고 컴포넌트 그대로 반환 가능
 ---
 ### ✨ ResourcesPool.Get API
+`ResourcesPool` 은 `ObjectPool` 과 동일한 풀 매니저를 공유하므로, 어느 쪽으로 꺼낸 인스턴스든
+양쪽 어디로도 반환 가능
 `Resources.Load`를 통해 리소스에서 프리팹을 로드하고, 풀링하여 오브젝트를 가져오는 API
 기본 `Get`계열과 동일하지만, 프리팹을 코드에 직접 참조하지 않고 문자열로 지정 가능
 
@@ -580,6 +587,8 @@ GenericPool.Return(instance);
 자동 반환 메서드를 통해 코드를 더욱 간결하게 만들고, 풀 상태를 로그로 출력 가능
 체이닝 메서드를 통해 사용 가능
 #### ReturnAfter(float)
+- 지연 시간은 `Time.timeScale` 영향을 받는 스케일 시간 기준 (`timeScale = 0` 이면 멈춤)
+- 지연 시간 전에 반환되거나 파괴되면 예약은 자동 취소됨
 일정 시간 지난 후 자동으로 풀에 반환. 코루틴 없이도 간단하게 지연 반환 가능
 ```cs
 ObjectPool.Get(prefab).ReturnAfter(3f);

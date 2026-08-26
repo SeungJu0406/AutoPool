@@ -22,43 +22,48 @@ namespace AutoPool_Tool
         /// <summary>Returns a GameObject instance to the pool immediately.</summary>
         public IPoolInfoReadOnly Return(GameObject instance)
         {
-            return ProcessReturn(instance.gameObject);
+            return ProcessReturn(instance);
         }
 
         /// <summary>Returns a Component's GameObject to the pool immediately.</summary>
         public IPoolInfoReadOnly Return<T>(T instance) where T : Component
         {
+            if (instance == null)
+                return null;
+
             return ProcessReturn(instance.gameObject);
         }
 
         /// <summary>
         /// Starts a coroutine that returns <paramref name="instance"/> to the pool after
-        /// <paramref name="delay"/> seconds. If the object is returned early (e.g. by
-        /// SetActive(false)) the coroutine is cancelled to avoid a double-return.
+        /// <paramref name="delay"/> seconds. If the object leaves active use earlier
+        /// (returned by hand or destroyed) the coroutine is cancelled to avoid a double-return.
+        /// Note: the delay is measured in scaled time, so it is frozen while Time.timeScale is 0.
         /// </summary>
         public void Return(GameObject instance, float delay)
         {
             if (instance == null)
                 return;
-            if (instance.activeSelf == false)
-                return;
 
             PooledObject pooledObject = instance.GetComponent<PooledObject>();
             if (pooledObject == null)
                 return;
+            if (pooledObject.IsCheckedOut == false)
+                return;
 
             CoroutineRef coroutineRef = new CoroutineRef();
             coroutineRef.coroutine = _autoPool.StartCoroutine(
-                ReturnRoutine(instance, delay, coroutineRef));
+                ReturnRoutine(instance, pooledObject, delay, coroutineRef));
 
-            System.Action callback = null;
+            Action callback = null;
             callback = () =>
             {
-                if (coroutineRef.coroutine != null)
-                {
+                // _autoPool can already be gone when this fires during a scene unload
+                // or application quit, so never call into it unchecked.
+                if (coroutineRef.coroutine != null && _autoPool != null)
                     _autoPool.StopCoroutine(coroutineRef.coroutine);
-                    coroutineRef.coroutine = null;
-                }
+
+                coroutineRef.coroutine = null;
                 pooledObject.OnReturn -= callback;
             };
 
@@ -68,6 +73,9 @@ namespace AutoPool_Tool
         /// <summary>Returns a Component's GameObject to the pool after <paramref name="delay"/> seconds.</summary>
         public void Return<T>(T instance, float delay) where T : Component
         {
+            if (instance == null)
+                return;
+
             Return(instance.gameObject, delay);
         }
 
@@ -77,8 +85,8 @@ namespace AutoPool_Tool
             if (instance == null)
                 return null;
 
-            IPoolGeneric poolGeneric = (IPoolGeneric)instance;
-            if (poolGeneric.Pool.IsActive == false)
+            IPoolGeneric poolGeneric = instance;
+            if (poolGeneric.Pool == null || poolGeneric.Pool.IsActive == false)
                 return null;
 
             GenericPoolInfo genericPool = _autoPool.FindGenericPool<T>();
@@ -97,19 +105,39 @@ namespace AutoPool_Tool
             return genericPool;
         }
 
-        /// <summary>Returns a generic instance to the pool after <paramref name="delay"/> seconds.</summary>
+        /// <summary>
+        /// Returns a generic instance to the pool after <paramref name="delay"/> seconds.
+        /// Cancelled if the instance is returned by hand before the delay elapses, so a
+        /// re-acquired instance is never yanked back while it is still in use.
+        /// </summary>
         public void GenericReturn<T>(T instance, float delay) where T : class, IPoolGeneric, new()
         {
             if (instance == null)
                 return;
 
-            IPoolGeneric poolGeneric = (IPoolGeneric)instance;
-            if (poolGeneric.Pool.IsActive == false)
+            IPoolGeneric poolGeneric = instance;
+            if (poolGeneric.Pool == null || poolGeneric.Pool.IsActive == false)
                 return;
+
+            PoolGenericInfo genericInfo = poolGeneric.Pool;
 
             CoroutineRef coroutineRef = new CoroutineRef();
             coroutineRef.coroutine = _autoPool.StartCoroutine(
                 GenericReturnRoutine(instance, delay, coroutineRef));
+
+            Action callback = null;
+            callback = () =>
+            {
+                // _autoPool can already be gone when this fires during a scene unload
+                // or application quit, so never call into it unchecked.
+                if (coroutineRef.coroutine != null && _autoPool != null)
+                    _autoPool.StopCoroutine(coroutineRef.coroutine);
+
+                coroutineRef.coroutine = null;
+                genericInfo.OnReturn -= callback;
+            };
+
+            genericInfo.OnReturn += callback;
         }
 
         private IEnumerator GenericReturnRoutine<T>(T instance, float delay, CoroutineRef coroutineRef) where T : class, IPoolGeneric, new()
@@ -118,21 +146,21 @@ namespace AutoPool_Tool
             if (instance == null)
                 yield break;
 
-            IPoolGeneric poolGeneric = (IPoolGeneric)instance;
-            if (poolGeneric.Pool.IsActive == false)
+            IPoolGeneric poolGeneric = instance;
+            if (poolGeneric.Pool == null || poolGeneric.Pool.IsActive == false)
                 yield break;
 
             coroutineRef.coroutine = null;
             GenericReturn(instance);
         }
 
-        IEnumerator ReturnRoutine(GameObject instance, float delay, CoroutineRef coroutineRef = null)
+        IEnumerator ReturnRoutine(GameObject instance, PooledObject pooledObject, float delay, CoroutineRef coroutineRef)
         {
             yield return _autoPool.Second(delay);
-            if (instance == null)
+            if (instance == null || pooledObject == null)
                 yield break;
 
-            if (instance.activeSelf == false)
+            if (pooledObject.IsCheckedOut == false)
                 yield break;
 
             coroutineRef.coroutine = null;
@@ -151,14 +179,25 @@ namespace AutoPool_Tool
             if (instance == null)
                 return null;
 
-            if (instance.activeSelf == false)
-                return null;
-
             PooledObject poolObject = instance.GetComponent<PooledObject>();
             if (poolObject == null)
                 return null;
 
+            // Guarding on the checked-out flag rather than activeSelf: it blocks a double
+            // return (which would push the same instance onto the stack twice) while still
+            // allowing an instance the caller already deactivated by hand to be returned.
+            if (poolObject.IsCheckedOut == false)
+                return null;
+
+            if (poolObject.PoolInfo == null)
+            {
+                Debug.LogError($"{instance.name} has no pool information and cannot be returned.");
+                return null;
+            }
+
             PoolInfo info = _autoPool.FindPool(poolObject.PoolInfo.Prefab);
+            if (info == null || info.Prefab == null)
+                return null;
 
             // Sync PoolInfo reference if the pool was recreated (e.g. after ClearPool).
             if (poolObject.PoolInfo != info)
@@ -171,8 +210,11 @@ namespace AutoPool_Tool
 
             _autoPool.SleepRigidbody(poolObject);
             poolObject.OnReturnToPool();
-            instance.gameObject.SetActive(false);
-            info.Pool.Push(instance.gameObject);
+            instance.SetActive(false);
+            info.Pool.Push(instance);
+
+            poolObject.MarkReturned();
+            poolObject.NotifyReturn();
 
             return info;
         }

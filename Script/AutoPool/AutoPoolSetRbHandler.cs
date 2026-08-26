@@ -8,11 +8,8 @@ namespace AutoPool_Tool
     /// </summary>
     public class AutoPoolSetRbHandler
     {
-        MainAutoPool _autoPool;
-
         public AutoPoolSetRbHandler(MainAutoPool autoPool)
         {
-            _autoPool = autoPool;
         }
 
         /// <summary>
@@ -21,6 +18,9 @@ namespace AutoPool_Tool
         /// </summary>
         public void SleepRigidbody(PooledObject instance)
         {
+            if (instance == null)
+                return;
+
 #if UNITY_6000_0_OR_NEWER
             Rigidbody rb = instance.CachedRb;
             if (rb != null)
@@ -60,6 +60,9 @@ namespace AutoPool_Tool
         /// </summary>
         public void WakeUpRigidBody(PooledObject instance)
         {
+            if (instance == null)
+                return;
+
 #if UNITY_6000_0_OR_NEWER
             Rigidbody rb = instance.CachedRb;
             if (rb != null)

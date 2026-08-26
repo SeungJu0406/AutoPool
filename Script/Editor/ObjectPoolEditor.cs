@@ -18,6 +18,15 @@ namespace AutoPool_Tool
 
         private string searchQuery = "";
         private const int MaxDisplayCount = 10;
+
+        /// <summary>
+        /// Keeps the pool counters updating while the game is running.
+        /// </summary>
+        public override bool RequiresConstantRepaint()
+        {
+            return Application.isPlaying;
+        }
+
         public override void OnInspectorGUI()
         {
             DrawDefaultInspector();
@@ -49,7 +58,7 @@ namespace AutoPool_Tool
             searchQuery = EditorGUILayout.TextField($"Search", searchQuery);
             EditorGUILayout.EndHorizontal();
 
-            infos = infos.Where(info => info.IsActive).ToList();
+            infos = infos.Where(info => info.IsActive && info.Prefab != null).ToList();
 
             if (!string.IsNullOrEmpty(searchQuery))
             {

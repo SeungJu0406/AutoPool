@@ -92,7 +92,7 @@ namespace AutoPool_Tool
         /// <summary>Returns pool info for the given Component prefab.</summary>
         public IPoolInfoReadOnly GetInfo<T>(T prefab) where T : Component
         {
-            return FindPool(prefab.gameObject);
+            return FindPool(PoolSafe.GameObjectOf(prefab));
         }
 
         /// <summary>Returns pool info for a Resources-loaded prefab.</summary>
@@ -245,10 +245,12 @@ namespace AutoPool_Tool
         {
             float normalize = Mathf.Round(time * 100f) * 0.01f;
 
-            if (DelayDic.ContainsKey(normalize) == false)
-                DelayDic.Add(normalize, new WaitForSeconds(normalize));
+            if (DelayDic.TryGetValue(normalize, out WaitForSeconds cached))
+                return cached;
 
-            return DelayDic[normalize];
+            WaitForSeconds wait = new WaitForSeconds(normalize);
+            DelayDic.Add(normalize, wait);
+            return wait;
         }
 
         private void SetHandler()
@@ -262,7 +264,8 @@ namespace AutoPool_Tool
         }
 
         /// <summary>
-        /// Resets the quit flag before each scene load so the pool can be recreated.
+        /// Resets the quit flag when the player starts, so a stale value cannot survive a
+        /// domain reload that keeps statics alive. This runs once per run, not once per scene.
         /// </summary>
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         private static void OnRuntimeLoad()
