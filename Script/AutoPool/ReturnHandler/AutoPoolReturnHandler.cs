@@ -172,9 +172,9 @@ namespace AutoPool_Tool
         #endregion
 
         /// <summary>
-        /// Core return logic: resets transform to prefab defaults, re-parents under the pool
-        /// root, sleeps physics, fires OnReturnToPool, deactivates the object, and pushes it
-        /// back onto the stack.
+        /// Core return logic: fires OnReturnToPool while the object is still where it was used,
+        /// then re-parents it under the pool root, resets transform to prefab defaults, sleeps
+        /// physics, deactivates the object, and pushes it back onto the stack.
         /// </summary>
         private IPoolInfoReadOnly ProcessReturn(GameObject instance)
         {
@@ -209,13 +209,16 @@ namespace AutoPool_Tool
             if (poolObject.PoolInfo != info)
                 poolObject.MoveToPool(info);
 
+            // Before the reset, so the callback can still use the position and parent
+            // (spawn an effect where the object died, for example).
+            poolObject.OnReturnToPool();
+
             // Keep local values while re-parenting: preserving the world size here rewrites the
             // scale, and the sizeDelta of a stretched RectTransform, on every single return.
             instance.transform.SetParent(info.Parent, false);
             ResetTransform(instance.transform, info.Prefab.transform);
 
             _autoPool.SleepRigidbody(poolObject);
-            poolObject.OnReturnToPool();
             // The caller may have deactivated it already (even from its own OnDisable).
             if (instance.activeSelf)
                 instance.SetActive(false);

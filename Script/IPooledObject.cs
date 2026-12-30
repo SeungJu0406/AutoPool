@@ -13,7 +13,7 @@ namespace AutoPool_Tool
         void OnCreateFromPool();
 
         /// <summary>
-        /// Called when the object is returned to the pool.
+        /// Called when the object is returned to the pool, before its transform is reset.
         /// </summary>
         void OnReturnToPool();
     }
