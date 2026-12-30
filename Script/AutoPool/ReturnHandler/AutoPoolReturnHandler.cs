@@ -207,10 +207,10 @@ namespace AutoPool_Tool
             if (poolObject.PoolInfo != info)
                 poolObject.PoolInfo = info;
 
-            instance.transform.position = info.Prefab.transform.position;
-            instance.transform.rotation = info.Prefab.transform.rotation;
-            instance.transform.localScale = info.Prefab.transform.localScale;
-            instance.transform.SetParent(info.Parent);
+            // Keep local values while re-parenting: preserving the world size here rewrites the
+            // scale, and the sizeDelta of a stretched RectTransform, on every single return.
+            instance.transform.SetParent(info.Parent, false);
+            ResetTransform(instance.transform, info.Prefab.transform);
 
             _autoPool.SleepRigidbody(poolObject);
             poolObject.OnReturnToPool();
@@ -222,6 +222,28 @@ namespace AutoPool_Tool
             poolObject.NotifyReturn();
 
             return info;
+        }
+
+        /// <summary>
+        /// Restores the local transform of the prefab, including the RectTransform layout of UI.
+        /// </summary>
+        private static void ResetTransform(Transform target, Transform source)
+        {
+            if (target is RectTransform rect && source is RectTransform sourceRect)
+            {
+                rect.anchorMin = sourceRect.anchorMin;
+                rect.anchorMax = sourceRect.anchorMax;
+                rect.pivot = sourceRect.pivot;
+                rect.sizeDelta = sourceRect.sizeDelta;
+                rect.anchoredPosition3D = sourceRect.anchoredPosition3D;
+            }
+            else
+            {
+                target.localPosition = source.localPosition;
+            }
+
+            target.localRotation = source.localRotation;
+            target.localScale = source.localScale;
         }
     }
 }

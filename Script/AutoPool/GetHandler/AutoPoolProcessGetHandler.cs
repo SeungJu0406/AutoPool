@@ -34,10 +34,10 @@ namespace AutoPool_Tool
                 poolObject = instance.GetComponent<PooledObject>();
                 _autoPool.WakeUpRigidBody(poolObject);
 
+                instance.transform.SetParent(null, false);
                 instance.transform.position = Vector3.zero;
                 instance.transform.rotation = Quaternion.identity;
                 instance.transform.localScale = info.Prefab.transform.localScale;
-                instance.transform.SetParent(null);
                 // Move scenes while it is still a root: OnEnable may re-parent the object.
                 SceneManager.MoveGameObjectToScene(instance, SceneManager.GetActiveScene());
             }
@@ -104,10 +104,10 @@ namespace AutoPool_Tool
                 poolObject = instance.GetComponent<PooledObject>();
                 _autoPool.WakeUpRigidBody(poolObject);
 
+                instance.transform.SetParent(null, false);
                 instance.transform.position = pos;
                 instance.transform.rotation = rot;
                 instance.transform.localScale = info.Prefab.transform.localScale;
-                instance.transform.SetParent(null);
                 // Move scenes while it is still a root: OnEnable may re-parent the object.
                 SceneManager.MoveGameObjectToScene(instance, SceneManager.GetActiveScene());
             }

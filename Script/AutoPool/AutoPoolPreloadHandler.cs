@@ -59,7 +59,7 @@ namespace AutoPool_Tool
             {
                 GameObject instance = GameObject.Instantiate(info.Prefab);
                 _autoPool.AddPoolObjectComponent(instance, info);
-                instance.transform.SetParent(info.Parent);
+                instance.transform.SetParent(info.Parent, false);
                 instance.SetActive(false);
                 info.Pool.Push(instance);
             }
