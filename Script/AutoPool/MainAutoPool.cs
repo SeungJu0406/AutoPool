@@ -51,6 +51,27 @@ namespace AutoPool_Tool
         /// </summary>
         public Dictionary<float, WaitForSeconds> DelayDic = new Dictionary<float, WaitForSeconds>();
 
+        private Transform _inactiveRoot;
+
+        /// <summary>
+        /// Inactive parent under which new instances are created, so none of their callbacks
+        /// run before the pool has finished setting them up.
+        /// </summary>
+        public Transform InactiveRoot
+        {
+            get
+            {
+                if (_inactiveRoot == null)
+                {
+                    GameObject root = new GameObject("Creating");
+                    root.SetActive(false);
+                    _inactiveRoot = root.transform;
+                    _inactiveRoot.SetParent(transform, false);
+                }
+                return _inactiveRoot;
+            }
+        }
+
         private AutoPoolGetHandler _getHandler;
         private AutoPoolReturnHandler _returnHandler;
         private AutoPoolPreloadHandler _preloadHandler;
@@ -231,6 +252,9 @@ namespace AutoPool_Tool
 
         /// <summary>Adds or retrieves a PooledObject component on the instance and links it to the pool.</summary>
         public PooledObject AddPoolObjectComponent(GameObject instance, PoolInfo info) => _createPoolHandler.AddPoolObjectComponent(instance, info);
+
+        /// <summary>Creates a new, still inactive instance that is already linked to the pool.</summary>
+        public PooledObject CreateInstance(PoolInfo info) => _createPoolHandler.CreateInstance(info);
 
         /// <summary>Zeros velocity and puts the instance's Rigidbody/Rigidbody2D to sleep.</summary>
         public void SleepRigidbody(PooledObject instance) => _setRbHandler.SleepRigidbody(instance);

@@ -64,6 +64,17 @@ namespace AutoPool_Tool
             return poolObject;
         }
 
+        /// <summary>
+        /// Instantiates a new instance that is still inactive, so the PooledObject component is
+        /// in place before the prefab's own Awake and OnEnable run. The caller activates it.
+        /// </summary>
+        public PooledObject CreateInstance(PoolInfo info)
+        {
+            GameObject instance = GameObject.Instantiate(info.Prefab, _autoPool.InactiveRoot, false);
+            instance.SetActive(false);
+            return AddPoolObjectComponent(instance, info);
+        }
+
         private PoolInfo GetPoolInfo(Stack<GameObject> pool, GameObject prefab, Transform parent)
         {
             PoolInfo info = new PoolInfo();

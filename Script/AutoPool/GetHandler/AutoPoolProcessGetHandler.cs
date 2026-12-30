@@ -40,19 +40,16 @@ namespace AutoPool_Tool
                 instance.transform.SetParent(null);
                 // Move scenes while it is still a root: OnEnable may re-parent the object.
                 SceneManager.MoveGameObjectToScene(instance, SceneManager.GetActiveScene());
-                instance.gameObject.SetActive(true);
             }
             else
             {
-                instance = GameObject.Instantiate(info.Prefab);
-                poolObject = _autoPool.AddPoolObjectComponent(instance, info);
-                // The source prefab may be saved inactive; without this the caller would get
-                // an inactive object that can never be returned to the pool.
-                instance.SetActive(true);
+                poolObject = _autoPool.CreateInstance(info);
+                instance = poolObject.gameObject;
+                instance.transform.SetParent(null, false);
+                SceneManager.MoveGameObjectToScene(instance, SceneManager.GetActiveScene());
             }
 
-            poolObject.MarkCheckedOut();
-            poolObject.OnCreateFromPool();
+            Activate(poolObject);
             return instance;
         }
 
@@ -77,18 +74,15 @@ namespace AutoPool_Tool
                 instance.transform.SetParent(transform, worldPositionStay);
                 if (!worldPositionStay)
                     instance.transform.localScale = info.Prefab.transform.localScale;
-
-                instance.gameObject.SetActive(true);
             }
             else
             {
-                instance = GameObject.Instantiate(info.Prefab, transform, worldPositionStay);
-                poolObject = _autoPool.AddPoolObjectComponent(instance, info);
-                instance.SetActive(true);
+                poolObject = _autoPool.CreateInstance(info);
+                instance = poolObject.gameObject;
+                instance.transform.SetParent(transform, worldPositionStay);
             }
 
-            poolObject.MarkCheckedOut();
-            poolObject.OnCreateFromPool();
+            Activate(poolObject);
             return instance;
         }
 
@@ -116,17 +110,17 @@ namespace AutoPool_Tool
                 instance.transform.SetParent(null);
                 // Move scenes while it is still a root: OnEnable may re-parent the object.
                 SceneManager.MoveGameObjectToScene(instance, SceneManager.GetActiveScene());
-                instance.gameObject.SetActive(true);
             }
             else
             {
-                instance = GameObject.Instantiate(info.Prefab, pos, rot);
-                poolObject = _autoPool.AddPoolObjectComponent(instance, info);
-                instance.SetActive(true);
+                poolObject = _autoPool.CreateInstance(info);
+                instance = poolObject.gameObject;
+                instance.transform.SetParent(null, false);
+                instance.transform.SetPositionAndRotation(pos, rot);
+                SceneManager.MoveGameObjectToScene(instance, SceneManager.GetActiveScene());
             }
 
-            poolObject.MarkCheckedOut();
-            poolObject.OnCreateFromPool();
+            Activate(poolObject);
             return instance;
         }
 
@@ -166,6 +160,18 @@ namespace AutoPool_Tool
             poolGeneric.Pool.IsActive = true;
             poolGeneric.OnCreateFromPool();
             return instance;
+        }
+
+        /// <summary>
+        /// Marks the instance checked out and then activates it, in that order, so ReturnAfter
+        /// and ReturnWhen already work inside the instance's own OnEnable. Activating also
+        /// covers a source prefab that was saved inactive.
+        /// </summary>
+        private void Activate(PooledObject poolObject)
+        {
+            poolObject.MarkCheckedOut();
+            poolObject.gameObject.SetActive(true);
+            poolObject.OnCreateFromPool();
         }
 
         /// <summary>
