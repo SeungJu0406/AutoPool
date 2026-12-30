@@ -57,7 +57,10 @@ namespace AutoPool_Tool
                 }
 
                 int prefabID = prefab.GetInstanceID();
-                _autoPool.RegisterPool(prefab, prefabID);
+                // The prefab may already have a pool: used through ObjectPool, or loaded with
+                // a path that only differs in letter case.
+                if (_autoPool.PoolDic.ContainsKey(prefabID) == false)
+                    _autoPool.RegisterPool(prefab, prefabID);
                 resourcePool.Add(resources, prefabID);
             }
 
