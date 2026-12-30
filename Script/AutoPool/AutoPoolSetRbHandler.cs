@@ -14,6 +14,7 @@ namespace AutoPool_Tool
 
         /// <summary>
         /// Zeroes velocity on the cached Rigidbody and Rigidbody2D, then calls Sleep()
+        /// (skipped on kinematic and static bodies, which have none and log a warning)
         /// so the physics engine stops simulating the object while it is in the pool.
         /// </summary>
         public void SleepRigidbody(PooledObject instance)
@@ -25,30 +26,42 @@ namespace AutoPool_Tool
             Rigidbody rb = instance.CachedRb;
             if (rb != null)
             {
-                rb.linearVelocity = Vector3.zero;
-                rb.angularVelocity = Vector3.zero;
+                if (rb.isKinematic == false)
+                {
+                    rb.linearVelocity = Vector3.zero;
+                    rb.angularVelocity = Vector3.zero;
+                }
                 rb.Sleep();
             }
             Rigidbody2D rb2D = instance.CachedRb2D;
             if (rb2D != null)
             {
-                rb2D.linearVelocity = Vector2.zero;
-                rb2D.angularVelocity = 0;
+                if (rb2D.bodyType != RigidbodyType2D.Static)
+                {
+                    rb2D.linearVelocity = Vector2.zero;
+                    rb2D.angularVelocity = 0;
+                }
                 rb2D.Sleep();
             }
 #else
             Rigidbody rb = instance.CachedRb;
             if (rb != null)
             {
-                rb.velocity = Vector3.zero;
-                rb.angularVelocity = Vector3.zero;
+                if (rb.isKinematic == false)
+                {
+                    rb.velocity = Vector3.zero;
+                    rb.angularVelocity = Vector3.zero;
+                }
                 rb.Sleep();
             }
             Rigidbody2D rb2D = instance.CachedRb2D;
             if (rb2D != null)
             {
-                rb2D.velocity = Vector2.zero;
-                rb2D.angularVelocity = 0f;
+                if (rb2D.bodyType != RigidbodyType2D.Static)
+                {
+                    rb2D.velocity = Vector2.zero;
+                    rb2D.angularVelocity = 0f;
+                }
                 rb2D.Sleep();
             }
 #endif
@@ -67,30 +80,42 @@ namespace AutoPool_Tool
             Rigidbody rb = instance.CachedRb;
             if (rb != null)
             {
-                rb.linearVelocity = Vector3.zero;
-                rb.angularVelocity = Vector3.zero;
+                if (rb.isKinematic == false)
+                {
+                    rb.linearVelocity = Vector3.zero;
+                    rb.angularVelocity = Vector3.zero;
+                }
                 rb.WakeUp();
             }
             Rigidbody2D rb2D = instance.CachedRb2D;
             if (rb2D != null)
             {
-                rb2D.linearVelocity = Vector2.zero;
-                rb2D.angularVelocity = 0;
+                if (rb2D.bodyType != RigidbodyType2D.Static)
+                {
+                    rb2D.linearVelocity = Vector2.zero;
+                    rb2D.angularVelocity = 0;
+                }
                 rb2D.WakeUp();
             }
 #else
             Rigidbody rb = instance.CachedRb;
             if (rb != null)
             {
-                rb.velocity = Vector3.zero;
-                rb.angularVelocity = Vector3.zero;
+                if (rb.isKinematic == false)
+                {
+                    rb.velocity = Vector3.zero;
+                    rb.angularVelocity = Vector3.zero;
+                }
                 rb.WakeUp();
             }
             Rigidbody2D rb2D = instance.CachedRb2D;
             if (rb2D != null)
             {
-                rb2D.velocity = Vector2.zero;
-                rb2D.angularVelocity = 0f;
+                if (rb2D.bodyType != RigidbodyType2D.Static)
+                {
+                    rb2D.velocity = Vector2.zero;
+                    rb2D.angularVelocity = 0f;
+                }
                 rb2D.WakeUp();
             }
 #endif
