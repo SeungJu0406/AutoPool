@@ -199,6 +199,10 @@ namespace AutoPool_Tool
             if (info == null || info.Prefab == null)
                 return null;
 
+            // Mark it returned before any user callback runs: a Return() called again from
+            // OnReturnToPool or OnDisable must be ignored, not pushed onto the stack twice.
+            poolObject.MarkReturned();
+
             // Sync PoolInfo reference if the pool was recreated (e.g. after ClearPool).
             if (poolObject.PoolInfo != info)
                 poolObject.PoolInfo = info;
@@ -210,10 +214,11 @@ namespace AutoPool_Tool
 
             _autoPool.SleepRigidbody(poolObject);
             poolObject.OnReturnToPool();
-            instance.SetActive(false);
+            // The caller may have deactivated it already (even from its own OnDisable).
+            if (instance.activeSelf)
+                instance.SetActive(false);
             info.Pool.Push(instance);
 
-            poolObject.MarkReturned();
             poolObject.NotifyReturn();
 
             return info;
