@@ -17,7 +17,7 @@ namespace AutoPool_Tool
         }
 
         /// <summary>
-        /// Pops a pooled instance and activates it at world origin, or instantiates a new one
+        /// Pops a pooled instance and activates it at the prefab's own position and rotation, or instantiates a new one
         /// if the pool is empty.
         /// </summary>
         public GameObject ProcessGet(PoolInfo info)
@@ -35,8 +35,8 @@ namespace AutoPool_Tool
                 _autoPool.WakeUpRigidBody(poolObject);
 
                 instance.transform.SetParent(null, false);
-                instance.transform.position = Vector3.zero;
-                instance.transform.rotation = Quaternion.identity;
+                instance.transform.position = info.Prefab.transform.position;
+                instance.transform.rotation = info.Prefab.transform.rotation;
                 instance.transform.localScale = info.Prefab.transform.localScale;
                 // Move scenes while it is still a root: OnEnable may re-parent the object.
                 SceneManager.MoveGameObjectToScene(instance, SceneManager.GetActiveScene());

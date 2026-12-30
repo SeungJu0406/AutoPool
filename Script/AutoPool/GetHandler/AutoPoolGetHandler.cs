@@ -77,7 +77,7 @@ namespace AutoPool_Tool
         #endregion
         #endregion
 
-        /// <summary>Pops an instance from the pool stack and activates it at default position/rotation.</summary>
+        /// <summary>Pops an instance from the pool stack and activates it at the prefab's own position/rotation.</summary>
         public GameObject ProcessGet(PoolInfo info) => _processGetHandler.ProcessGet(info);
 
         /// <summary>Pops an instance from the pool stack and parents it under <paramref name="transform"/>.</summary>
