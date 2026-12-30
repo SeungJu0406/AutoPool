@@ -1,4 +1,6 @@
 using System;
+using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace AutoPool_Tool
@@ -54,9 +56,24 @@ namespace AutoPool_Tool
         /// </summary>
         public event Action OnReturn;
 
+        /// <summary>
+        /// Scheduled returns of the current use. The pool runs them; they are kept here as well
+        /// so the instance can finish them itself if the pool goes away first.
+        /// </summary>
+        private float _returnTime = float.PositiveInfinity;
+        private List<Func<bool>> _returnConditions;
+        private bool _ownsReturn;
+
         private void Awake()
         {
             CacheComponents();
+        }
+
+        private void OnEnable()
+        {
+            // Deactivating a parent stops coroutines, so pick the wait up again.
+            if (_ownsReturn)
+                StartCoroutine(OwnReturnRoutine());
         }
 
         private void OnDestroy()
@@ -100,8 +117,82 @@ namespace AutoPool_Tool
                 return;
 
             IsCheckedOut = false;
+            _returnTime = float.PositiveInfinity;
+            _returnConditions?.Clear();
+            _ownsReturn = false;
             if (PoolInfo != null)
                 PoolInfo.ActiveCount--;
+        }
+
+        /// <summary>Remembers a delayed return of the current use.</summary>
+        public void ScheduleReturn(float delay)
+        {
+            _returnTime = Mathf.Min(_returnTime, Time.time + delay);
+        }
+
+        /// <summary>Remembers a conditional return of the current use.</summary>
+        public void ScheduleReturn(Func<bool> condition)
+        {
+            if (_returnConditions == null)
+                _returnConditions = new List<Func<bool>>(1);
+            _returnConditions.Add(condition);
+        }
+
+        /// <summary>
+        /// Called when the pool is destroyed (its scene was unloaded) while this instance lives
+        /// on in another scene: the instance finishes its own scheduled returns from here.
+        /// </summary>
+        public void TakeOverReturn()
+        {
+            if (IsCheckedOut == false)
+                return;
+            if (float.IsPositiveInfinity(_returnTime) && (_returnConditions == null || _returnConditions.Count == 0))
+                return;
+
+            _ownsReturn = true;
+            if (isActiveAndEnabled)
+                StartCoroutine(OwnReturnRoutine());
+        }
+
+        private IEnumerator OwnReturnRoutine()
+        {
+            while (IsCheckedOut && IsReturnDue() == false)
+                yield return null;
+
+            // Goes to the current pool, or destroys the instance when there is none.
+            if (IsCheckedOut)
+                ObjectPool.Return(gameObject);
+        }
+
+        private bool IsReturnDue()
+        {
+            if (Time.time >= _returnTime)
+                return true;
+            if (_returnConditions == null)
+                return false;
+
+            foreach (Func<bool> condition in _returnConditions)
+            {
+                if (condition())
+                    return true;
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// Moves this instance, with its counts and events, to another pool entry.
+        /// </summary>
+        public void MoveToPool(PoolInfo info)
+        {
+            if (PoolInfo != null)
+            {
+                PoolInfo.PoolCount--;
+                PoolInfo.OnPoolDormant -= DestroyObject;
+            }
+
+            PoolInfo = info;
+            info.PoolCount++;
+            SubscribePoolDeactivateEvent();
         }
 
         /// <summary>

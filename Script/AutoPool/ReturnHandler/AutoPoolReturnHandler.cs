@@ -51,6 +51,8 @@ namespace AutoPool_Tool
             if (pooledObject.IsCheckedOut == false)
                 return;
 
+            pooledObject.ScheduleReturn(delay);
+
             CoroutineRef coroutineRef = new CoroutineRef();
             coroutineRef.coroutine = _autoPool.StartCoroutine(
                 ReturnRoutine(instance, pooledObject, delay, coroutineRef));
@@ -203,9 +205,9 @@ namespace AutoPool_Tool
             // OnReturnToPool or OnDisable must be ignored, not pushed onto the stack twice.
             poolObject.MarkReturned();
 
-            // Sync PoolInfo reference if the pool was recreated (e.g. after ClearPool).
+            // The pool was recreated (e.g. after a scene change): join the new one.
             if (poolObject.PoolInfo != info)
-                poolObject.PoolInfo = info;
+                poolObject.MoveToPool(info);
 
             // Keep local values while re-parenting: preserving the world size here rewrites the
             // scale, and the sizeDelta of a stretched RectTransform, on every single return.

@@ -297,6 +297,10 @@ namespace AutoPool_Tool
             if (pool == null)
                 return;
 
+            if (pooledObject.IsCheckedOut == false)
+                return;
+
+            pooledObject.ScheduleReturn(condition);
             pool.StartCoroutine(ReturnWhenCoroutine(pooledObject, condition));
         }
 

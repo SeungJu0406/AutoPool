@@ -297,6 +297,30 @@ namespace AutoPool_Tool
             s_isApplicationQuit = false;
         }
 
+        /// <summary>
+        /// The pool lives in the scene it was created in. Instances that outlive it in another
+        /// scene would wait forever for a coroutine that died with the pool, so hand their
+        /// scheduled returns over to them.
+        /// </summary>
+        private void OnDestroy()
+        {
+            if (s_isApplicationQuit)
+                return;
+
+            foreach (PoolInfo info in PoolDic.Values)
+            {
+                if (info.OnPoolDormant == null)
+                    continue;
+
+                // Every living instance of the pool is subscribed here.
+                foreach (Delegate subscriber in info.OnPoolDormant.GetInvocationList())
+                {
+                    if (subscriber.Target is PooledObject pooledObject && pooledObject != null)
+                        pooledObject.TakeOverReturn();
+                }
+            }
+        }
+
         private void OnApplicationQuit()
         {
             s_isApplicationQuit = true;
