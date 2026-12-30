@@ -38,8 +38,9 @@ namespace AutoPool_Tool
                 instance.transform.rotation = Quaternion.identity;
                 instance.transform.localScale = info.Prefab.transform.localScale;
                 instance.transform.SetParent(null);
-                instance.gameObject.SetActive(true);
+                // Move scenes while it is still a root: OnEnable may re-parent the object.
                 SceneManager.MoveGameObjectToScene(instance, SceneManager.GetActiveScene());
+                instance.gameObject.SetActive(true);
             }
             else
             {
@@ -113,8 +114,9 @@ namespace AutoPool_Tool
                 instance.transform.rotation = rot;
                 instance.transform.localScale = info.Prefab.transform.localScale;
                 instance.transform.SetParent(null);
-                instance.gameObject.SetActive(true);
+                // Move scenes while it is still a root: OnEnable may re-parent the object.
                 SceneManager.MoveGameObjectToScene(instance, SceneManager.GetActiveScene());
+                instance.gameObject.SetActive(true);
             }
             else
             {
