@@ -27,6 +27,12 @@ namespace AutoPool_Tool
         public bool IsCheckedOut { get; private set; }
 
         /// <summary>
+        /// Increases every time this instance is checked out, so a pending ReturnWhen can tell
+        /// the use it was started for from a later one.
+        /// </summary>
+        public int UseId { get; private set; }
+
+        /// <summary>
         /// True once this instance has been released (returned counts to the pool and destroyed),
         /// used to keep the release path idempotent.
         /// </summary>
@@ -79,6 +85,7 @@ namespace AutoPool_Tool
                 return;
 
             IsCheckedOut = true;
+            UseId++;
             PoolInfo.ActiveCount++;
             if (PoolInfo.PoolCount < PoolInfo.ActiveCount)
                 PoolInfo.PoolCount = PoolInfo.ActiveCount;

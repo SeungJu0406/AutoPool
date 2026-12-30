@@ -158,6 +158,7 @@ namespace AutoPool_Tool
 
             SetActiveCount(poolInfo);
             poolGeneric.Pool.IsActive = true;
+            poolGeneric.Pool.UseId++;
             poolGeneric.OnCreateFromPool();
             return instance;
         }

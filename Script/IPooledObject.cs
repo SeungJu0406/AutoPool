@@ -55,6 +55,12 @@ namespace AutoPool_Tool
         public bool IsActive;
 
         /// <summary>
+        /// Increases every time this instance is handed out, so a pending ReturnWhenGeneric can
+        /// tell the use it was started for from a later one.
+        /// </summary>
+        public int UseId;
+
+        /// <summary>
         /// Fired when the instance is returned to the pool.
         /// </summary>
         public event System.Action OnReturn;

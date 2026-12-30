@@ -304,10 +304,12 @@ namespace AutoPool_Tool
         {
             // Bail out as soon as the instance is destroyed or returned by another path,
             // otherwise the coroutine would touch a dead object or force a double return.
-            while (pooledObj != null && pooledObj.IsCheckedOut && condition() == false)
+            // It may also be returned and handed out again between two frames, hence UseId.
+            int useId = pooledObj.UseId;
+            while (pooledObj != null && pooledObj.IsCheckedOut && pooledObj.UseId == useId && condition() == false)
                 yield return null;
 
-            if (pooledObj == null || pooledObj.IsCheckedOut == false)
+            if (pooledObj == null || pooledObj.IsCheckedOut == false || pooledObj.UseId != useId)
                 yield break;
 
             ObjectPool.Return(pooledObj.gameObject);
@@ -315,10 +317,11 @@ namespace AutoPool_Tool
 
         static IEnumerator ReturnWhenCoroutine<T>(T pooledObj, Func<bool> condition) where T : class, IPoolGeneric, new()
         {
-            while (pooledObj.Pool != null && pooledObj.Pool.IsActive && condition() == false)
+            int useId = pooledObj.Pool.UseId;
+            while (pooledObj.Pool != null && pooledObj.Pool.IsActive && pooledObj.Pool.UseId == useId && condition() == false)
                 yield return null;
 
-            if (pooledObj.Pool == null || pooledObj.Pool.IsActive == false)
+            if (pooledObj.Pool == null || pooledObj.Pool.IsActive == false || pooledObj.Pool.UseId != useId)
                 yield break;
 
             ObjectPool.ReturnGeneric(pooledObj);
